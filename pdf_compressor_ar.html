@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ضاغط ملفات PDF</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#172033;background:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:760px;margin:30px auto;background:#fff;border:1px solid #e5e9f2;border-radius:20px;padding:26px;box-shadow:0 10px 35px #1c2b4a12}
+h1{margin:0 0 8px;font-size:27px}.sub{color:#657089;margin:0 0 24px;line-height:1.8}
+.drop{display:block;border:2px dashed #aab6ca;border-radius:16px;padding:28px;text-align:center;background:#fafbfe;cursor:pointer}
+.drop strong{display:block;font-size:18px;margin-bottom:8px}.drop span{color:#6c7890;font-size:14px}
+input[type=file]{display:none}.settings{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0}
+.field{background:#f7f8fc;padding:15px;border-radius:12px}.field label{display:block;font-weight:650;margin-bottom:9px}
+select,input[type=range]{width:100%}select{padding:10px;border:1px solid #d5dbea;border-radius:9px;background:white;font:inherit}
+button{border:0;border-radius:11px;padding:13px 20px;background:#2459c4;color:white;font:inherit;font-weight:700;cursor:pointer;width:100%}button:disabled{opacity:.5;cursor:not-allowed}
+#status{margin-top:16px;white-space:pre-wrap;line-height:1.8;color:#34415a}.note{font-size:13px;color:#68758c;line-height:1.8;margin-top:18px}
+.files{margin-top:12px;color:#46536b;font-size:14px}
+@media(max-width:560px){body{padding:12px}.wrap{margin:12px auto;padding:19px}.settings{grid-template-columns:1fr}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>ضاغط ملفات PDF</h1>
+  <p class="sub">اختر ملف PDF، وحدد مستوى الضغط، ثم نزّل النسخة الأصغر. تتم المعالجة داخل متصفحك ولا يُرفع الملف إلى أي خادم.</p>
+  <label class="drop" for="pdfFiles">
+    <strong>📄 اختر ملفات PDF</strong>
+    <span>يمكنك اختيار ملف واحد أو عدة ملفات</span>
+  </label>
+  <input id="pdfFiles" type="file" accept="application/pdf,.pdf" multiple>
+  <div class="files" id="fileList">لم يتم اختيار ملفات بعد.</div>
+
+  <div class="settings">
+    <div class="field">
+      <label for="quality">جودة الصور داخل الملف</label>
+      <select id="quality">
+        <option value="0.45">ضغط قوي — حجم أصغر</option>
+        <option value="0.65" selected>متوازن — موصى به</option>
+        <option value="0.82">جودة مرتفعة — حجم أكبر</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="resolution">وضوح الصفحات</label>
+      <select id="resolution">
+        <option value="0.85">منخفض — 61 DPI تقريباً</option>
+        <option value="1.1" selected>متوسط — 79 DPI تقريباً</option>
+        <option value="1.5">مرتفع — 108 DPI تقريباً</option>
+      </select>
+    </div>
+  </div>
+  <button id="compress" disabled>ضغط ملفات PDF</button>
+  <div id="status" role="status"></div>
+  <p class="note">ملاحظة مهمة: هذه الأداة تعيد حفظ كل صفحة كصورة مضغوطة؛ لذلك قد لا يبقى النص قابلاً للتحديد أو البحث، وقد تتأثر دقة الطباعة. احتفظ دائماً بالنسخة الأصلية. الملفات الكبيرة جداً قد تحتاج إلى ذاكرة إضافية.</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const picker = document.getElementById('pdfFiles');
+const button = document.getElementById('compress');
+const statusBox = document.getElementById('status');
+const fileList = document.getElementById('fileList');
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+picker.addEventListener('change', () => {
+  const files = [...picker.files];
+  button.disabled = files.length === 0;
+  fileList.textContent = files.length
+    ? files.map(f => `${f.name} (${formatBytes(f.size)})`).join(' • ')
+    : 'لم يتم اختيار ملفات بعد.';
+  statusBox.textContent = '';
+});
+
+function formatBytes(bytes) {
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+}
+function outputName(name) {
+  return name.replace(/\.pdf$/i, '') + '_compressed.pdf';
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+button.addEventListener('click', async () => {
+  const files = [...picker.files];
+  if (!files.length) return;
+  button.disabled = true;
+  const quality = Number(document.getElementById('quality').value);
+  const scale = Number(document.getElementById('resolution').value);
+
+  try {
+    for (let index = 0; index < files.length; index++) {
+      const file = files[index];
+      statusBox.textContent = `جارٍ معالجة ${file.name} (${index + 1} من ${files.length})...`;
+      await wait(30);
+
+      const data = new Uint8Array(await file.arrayBuffer());
+      const pdf = await pdfjsLib.getDocument({data}).promise;
+      let output = null;
+
+      for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+        statusBox.textContent =
+          `جارٍ ضغط ${file.name}\nالصفحة ${pageNo} من ${pdf.numPages}`;
+        const page = await pdf.getPage(pageNo);
+        const viewport = page.getViewport({scale});
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d', {alpha:false});
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+
+        await page.render({canvasContext:context, viewport}).promise;
+        const image = canvas.toDataURL('image/jpeg', quality);
+        const widthPt = viewport.width / scale * 0.75;
+        const heightPt = viewport.height / scale * 0.75;
+
+        if (!output) {
+          output = new jspdf.jsPDF({
+            orientation: widthPt > heightPt ? 'landscape' : 'portrait',
+            unit: 'pt',
+            format: [widthPt, heightPt],
+            compress: true
+          });
+        } else {
+          output.addPage([widthPt, heightPt],
+            widthPt > heightPt ? 'landscape' : 'portrait');
+        }
+        output.addImage(image, 'JPEG', 0, 0, widthPt, heightPt, undefined, 'FAST');
+        canvas.width = 1;
+        canvas.height = 1;
+        page.cleanup();
+      }
+
+      const blob = output.output('blob');
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = outputName(file.name);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+
+      const change = file.size ? (1 - blob.size / file.size) * 100 : 0;
+      statusBox.textContent =
+        `اكتمل: ${file.name}\n` +
+        `الحجم الأصلي: ${formatBytes(file.size)}\n` +
+        `الحجم بعد الضغط: ${formatBytes(blob.size)}\n` +
+        (change >= 0
+          ? `انخفاض الحجم: ${change.toFixed(1)}%`
+          : `زاد الحجم بنسبة ${Math.abs(change).toFixed(1)}%؛ جرّب جودة أو وضوحاً أقل.`);
+      await wait(700);
+    }
+    statusBox.textContent += '\n\nانتهت معالجة جميع الملفات.';
+  } catch (error) {
+    console.error(error);
+    statusBox.textContent =
+      'تعذّر ضغط الملف. تأكد أنه PDF سليم، ثم جرّب ملفاً أصغر أو إعدادات وضوح أقل.\n' +
+      (error && error.message ? error.message : '');
+  } finally {
+    button.disabled = picker.files.length === 0;
+  }
+});
+</script>
+</body>
+</html>
