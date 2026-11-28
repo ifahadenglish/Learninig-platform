@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ضاغط ملفات PDF — حتى 20 ملفاً</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#172033;background:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;padding:18px}.wrap{max-width:780px;margin:24px auto;background:#fff;border:1px solid #e5e9f2;border-radius:20px;padding:24px;box-shadow:0 10px 35px #1c2b4a12}
+h1{margin:0 0 8px;font-size:26px}.sub{color:#657089;margin:0 0 22px;line-height:1.8}
+.drop{display:block;border:2px dashed #aab6ca;border-radius:16px;padding:27px 15px;text-align:center;background:#fafbfe;cursor:pointer}
+.drop strong{display:block;font-size:18px;margin-bottom:8px}.drop span{color:#6c7890;font-size:14px}
+input[type=file]{display:none}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 10px}
+.count{font-size:14px;color:#526078}.count b{color:#2459c4}
+.smallbtn{width:auto;background:#eef2fa;color:#34415a;padding:8px 12px;font-size:13px}
+.filelist{border:1px solid #e6eaf2;border-radius:13px;overflow:hidden;max-height:245px;overflow-y:auto}
+.file{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #edf0f5;font-size:13px}
+.file:last-child{border-bottom:0}.file .name{flex:1;min-width:0;overflow-wrap:anywhere}.file .size{color:#738097;white-space:nowrap}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}
+.field{background:#f7f8fc;padding:14px;border-radius:12px}.field label{display:block;font-weight:650;margin-bottom:9px}
+select{width:100%;padding:10px;border:1px solid #d5dbea;border-radius:9px;background:white;font:inherit}
+button{border:0;border-radius:11px;padding:13px 20px;background:#2459c4;color:white;font:inherit;font-weight:700;cursor:pointer;width:100%}
+button:disabled{opacity:.5;cursor:not-allowed}
+.progressbox{margin-top:17px;display:none}.progresshead{display:flex;justify-content:space-between;font-size:13px;color:#526078;margin-bottom:8px}
+.track{height:10px;background:#e9edf5;border-radius:99px;overflow:hidden}.bar{height:100%;width:0;background:#2459c4;transition:width .2s}
+#status{margin-top:14px;white-space:pre-wrap;line-height:1.8;color:#34415a;font-size:14px}
+.note{font-size:12px;color:#68758c;line-height:1.9;margin-top:18px}
+@media(max-width:560px){body{padding:10px}.wrap{margin:8px auto;padding:17px}h1{font-size:22px}.settings{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>ضاغط ملفات PDF</h1>
+  <p class="sub">اختر أي عدد من ملفات PDF من ملف واحد إلى 20 ملفاً. ستتم معالجة جميع الملفات في عملية واحدة، ثم تنزيلها مجمّعة في ملف ZIP.</p>
+
+  <label class="drop" for="pdfFiles">
+    <strong>📄 اختر ملفات PDF</strong>
+    <span>اضغط هنا لاختيار الملفات — الحد الأقصى 20 ملفاً</span>
+  </label>
+  <input id="pdfFiles" type="file" accept="application/pdf,.pdf" multiple>
+
+  <div class="toolbar">
+    <div class="count" id="count">لم يتم اختيار ملفات (<b>0 / 20</b>)</div>
+    <button class="smallbtn" id="clear" type="button" disabled>مسح الاختيار</button>
+  </div>
+  <div class="filelist" id="fileList">
+    <div class="file"><span class="name">لم يتم اختيار ملفات بعد.</span></div>
+  </div>
+
+  <div class="settings">
+    <div class="field">
+      <label for="quality">جودة الصور داخل الملف</label>
+      <select id="quality">
+        <option value="0.45">ضغط قوي — حجم أصغر</option>
+        <option value="0.65" selected>متوازن — موصى به</option>
+        <option value="0.82">جودة مرتفعة — حجم أكبر</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="resolution">وضوح الصفحات</label>
+      <select id="resolution">
+        <option value="0.85">منخفض — 61 DPI تقريباً</option>
+        <option value="1.1" selected>متوسط — 79 DPI تقريباً</option>
+        <option value="1.5">مرتفع — 108 DPI تقريباً</option>
+      </select>
+    </div>
+  </div>
+
+  <button id="compress" disabled type="button">ضغط جميع الملفات وتنزيلها ZIP</button>
+  <div class="progressbox" id="progressbox">
+    <div class="progresshead"><span id="progressLabel">جارٍ التجهيز...</span><span id="progressPercent">0%</span></div>
+    <div class="track"><div class="bar" id="bar"></div></div>
+  </div>
+  <div id="status" role="status"></div>
+  <p class="note">
+    تعمل الأداة على معالجة الملفات واحداً تلو الآخر لتقليل استهلاك ذاكرة الجهاز، لكنها تنفذ طلب الضغط لجميع الملفات المختارة في دفعة واحدة. تتم المعالجة داخل المتصفح ولا تُرفع الملفات إلى خادم.
+    <br>تنبيه: تعتمد طريقة الضغط على تحويل صفحات PDF إلى صور؛ لذلك قد لا يبقى النص قابلاً للتحديد أو البحث، وقد تتأثر دقة الطباعة. احتفظ بالنسخ الأصلية. يلزم اتصال بالإنترنت لتحميل مكتبات الأداة عند فتح الصفحة لأول مرة.
+  </p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const picker = document.getElementById('pdfFiles');
+const button = document.getElementById('compress');
+const clearButton = document.getElementById('clear');
+const statusBox = document.getElementById('status');
+const fileList = document.getElementById('fileList');
+const countBox = document.getElementById('count');
+const progressBox = document.getElementById('progressbox');
+const progressLabel = document.getElementById('progressLabel');
+const progressPercent = document.getElementById('progressPercent');
+const bar = document.getElementById('bar');
+const MAX_FILES = 20;
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+function formatBytes(bytes) {
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+}
+function safeName(name) {
+  return name.replace(/[\\/:*?"<>|]/g, '_').replace(/\.pdf$/i, '');
+}
+function updateSelection() {
+  const files = [...picker.files];
+  countBox.innerHTML = `الملفات المختارة: <b>${files.length} / ${MAX_FILES}</b>`;
+  button.disabled = files.length === 0 || files.length > MAX_FILES;
+  clearButton.disabled = files.length === 0;
+  fileList.innerHTML = '';
+  if (!files.length) {
+    const empty = document.createElement('div');
+    empty.className = 'file';
+    empty.textContent = 'لم يتم اختيار ملفات بعد.';
+    fileList.appendChild(empty);
+    return;
+  }
+  files.forEach((file, i) => {
+    const row = document.createElement('div');
+    row.className = 'file';
+    const number = document.createElement('span');
+    number.textContent = `${i + 1}.`;
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = file.name;
+    const size = document.createElement('span');
+    size.className = 'size';
+    size.textContent = formatBytes(file.size);
+    row.append(number, name, size);
+    fileList.appendChild(row);
+  });
+}
+picker.addEventListener('change', () => {
+  const selected = [...picker.files];
+  if (selected.length > MAX_FILES) {
+    alert(`يمكن اختيار ${MAX_FILES} ملف PDF كحد أقصى. اختر العدد المطلوب من جديد.`);
+    picker.value = '';
+  }
+  updateSelection();
+  statusBox.textContent = '';
+  progressBox.style.display = 'none';
+});
+clearButton.addEventListener('click', () => {
+  picker.value = '';
+  updateSelection();
+  statusBox.textContent = '';
+  progressBox.style.display = 'none';
+});
+function setProgress(done, total, label) {
+  const percent = total ? Math.round(done / total * 100) : 0;
+  progressBox.style.display = 'block';
+  progressLabel.textContent = label;
+  progressPercent.textContent = `${percent}%`;
+  bar.style.width = `${percent}%`;
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function compressOne(file, quality, scale) {
+  const data = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjsLib.getDocument({data}).promise;
+  let output = null;
+  try {
+    for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+      statusBox.textContent = `الملف: ${file.name}\nالصفحة ${pageNo} من ${pdf.numPages}`;
+      const page = await pdf.getPage(pageNo);
+      const viewport = page.getViewport({scale});
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d', {alpha:false});
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await page.render({canvasContext:context, viewport}).promise;
+      const image = canvas.toDataURL('image/jpeg', quality);
+      const widthPt = viewport.width / scale * 0.75;
+      const heightPt = viewport.height / scale * 0.75;
+
+      if (!output) {
+        output = new jspdf.jsPDF({
+          orientation: widthPt > heightPt ? 'landscape' : 'portrait',
+          unit: 'pt',
+          format: [widthPt, heightPt],
+          compress: true
+        });
+      } else {
+        output.addPage([widthPt, heightPt],
+          widthPt > heightPt ? 'landscape' : 'portrait');
+      }
+      output.addImage(image, 'JPEG', 0, 0, widthPt, heightPt, undefined, 'FAST');
+      canvas.width = 1;
+      canvas.height = 1;
+      page.cleanup();
+      await wait(0);
+    }
+    return output.output('blob');
+  } finally {
+    await pdf.destroy();
+  }
+}
+
+button.addEventListener('click', async () => {
+  const files = [...picker.files];
+  if (!files.length || files.length > MAX_FILES) return;
+  button.disabled = true;
+  clearButton.disabled = true;
+  picker.disabled = true;
+  const quality = Number(document.getElementById('quality').value);
+  const scale = Number(document.getElementById('resolution').value);
+  const zip = new JSZip();
+  const usedNames = new Set();
+  let completed = 0;
+  let originalTotal = 0;
+  let compressedTotal = 0;
+  const results = [];
+
+  try {
+    setProgress(0, files.length, 'بدء الضغط...');
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      originalTotal += file.size;
+      setProgress(i, files.length, `معالجة الملف ${i + 1} من ${files.length}`);
+      const blob = await compressOne(file, quality, scale);
+      let base = safeName(file.name) || `PDF_${i + 1}`;
+      let outputName = `${base}_compressed.pdf`;
+      let suffix = 2;
+      while (usedNames.has(outputName.toLowerCase())) {
+        outputName = `${base}_compressed_${suffix++}.pdf`;
+      }
+      usedNames.add(outputName.toLowerCase());
+      zip.file(outputName, blob);
+      compressedTotal += blob.size;
+      completed++;
+      results.push(`${file.name}: ${formatBytes(file.size)} ← ${formatBytes(blob.size)}`);
+      setProgress(completed, files.length, `اكتمل ${completed} من ${files.length} ملفات`);
+      await wait(0);
+    }
+
+    statusBox.textContent = 'اكتمل ضغط جميع الملفات.\nجارٍ تجهيز ملف ZIP للتنزيل...';
+    const zipBlob = await zip.generateAsync({type:'blob', compression:'DEFLATE', compressionOptions:{level:5}},
+      metadata => setProgress(files.length, files.length, `تجهيز ZIP: ${Math.round(metadata.percent)}%`));
+    const url = URL.createObjectURL(zipBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'PDF_Compressed_Files.zip';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+
+    const saved = originalTotal ? ((1 - compressedTotal / originalTotal) * 100) : 0;
+    statusBox.textContent =
+      `تم ضغط ${completed} ملفاً بنجاح، وتم تنزيلها في ملف ZIP واحد.\n\n` +
+      `الحجم الأصلي الإجمالي: ${formatBytes(originalTotal)}\n` +
+      `الحجم المضغوط الإجمالي قبل ZIP: ${formatBytes(compressedTotal)}\n` +
+      (saved >= 0 ? `نسبة انخفاض الحجم: ${saved.toFixed(1)}%` : `زاد الحجم بنسبة ${Math.abs(saved).toFixed(1)}%`) +
+      `\n\nتفاصيل الملفات:\n${results.join('\n')}`;
+  } catch (error) {
+    console.error(error);
+    statusBox.textContent =
+      `توقف الضغط بعد إكمال ${completed} من ${files.length} ملفات.\n` +
+      'تعذّر إكمال العملية. جرّب ملفات أصغر أو إعداد وضوح أقل.\n' +
+      (error && error.message ? error.message : '');
+  } finally {
+    button.disabled = picker.files.length === 0;
+    clearButton.disabled = picker.files.length === 0;
+    picker.disabled = false;
+  }
+});
+updateSelection();
+</script>
+</body>
+</html>
