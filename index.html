@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ضاغط ملفات PDF — حتى 20 ملفاً</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#172033;background:#f4f6fb}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:18px}.wrap{max-width:780px;margin:24px auto;background:#fff;border:1px solid #e5e9f2;border-radius:20px;padding:24px;box-shadow:0 10px 35px #1c2b4a12}
+h1{margin:0 0 8px;font-size:26px}.sub{color:#657089;margin:0 0 22px;line-height:1.8}
+.drop{display:block;border:2px dashed #aab6ca;border-radius:16px;padding:27px 15px;text-align:center;background:#fafbfe;cursor:pointer}
+.drop strong{display:block;font-size:18px;margin-bottom:8px}.drop span{color:#6c7890;font-size:14px}
+input[type=file]{display:none}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 10px}
+.count{font-size:14px;color:#526078}.count b{color:#2459c4}
+.smallbtn{width:auto;background:#eef2fa;color:#34415a;padding:8px 12px;font-size:13px}
+.filelist{border:1px solid #e6eaf2;border-radius:13px;overflow:hidden;max-height:245px;overflow-y:auto}
+.file{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #edf0f5;font-size:13px}
+.file:last-child{border-bottom:0}.file .name{flex:1;min-width:0;overflow-wrap:anywhere}.file .size{color:#738097;white-space:nowrap}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:20px 0 0;background:#eef2fa;padding:5px;border-radius:13px}
+.mode{position:relative;display:block}
+.mode input{position:absolute;opacity:0;pointer-events:none}
+.mode span{display:block;text-align:center;padding:11px 8px;border-radius:9px;font-weight:650;cursor:pointer;color:#475572;font-size:14px}
+.mode input:checked+span{background:#fff;color:#2459c4;box-shadow:0 2px 8px #1c2b4a1a}
+.mode input:focus-visible+span{outline:2px solid #2459c4}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}
+.targetbox{margin:20px 0}
+.field{background:#f7f8fc;padding:14px;border-radius:12px}.field label{display:block;font-weight:650;margin-bottom:9px}
+select,input[type=number]{width:100%;padding:10px;border:1px solid #d5dbea;border-radius:9px;background:white;font:inherit}
+.customrow{display:flex;align-items:center;gap:8px;margin-top:10px}.customrow span{white-space:nowrap;color:#526078;font-weight:650}
+.check{display:flex;align-items:flex-start;gap:9px;margin-top:14px;font-size:14px;line-height:1.7;color:#34415a;cursor:pointer}
+.check input{margin-top:5px;flex:none}
+.hint{font-size:12.5px;color:#68758c;line-height:1.9;margin:12px 0 0}
+button{border:0;border-radius:11px;padding:13px 20px;background:#2459c4;color:white;font:inherit;font-weight:700;cursor:pointer;width:100%}
+button:disabled{opacity:.5;cursor:not-allowed}
+.progressbox{margin-top:17px;display:none}.progresshead{display:flex;justify-content:space-between;font-size:13px;color:#526078;margin-bottom:8px}
+.track{height:10px;background:#e9edf5;border-radius:99px;overflow:hidden}.bar{height:100%;width:0;background:#2459c4;transition:width .2s}
+#status{margin-top:14px;white-space:pre-wrap;line-height:1.8;color:#34415a;font-size:14px}
+.note{font-size:12px;color:#68758c;line-height:1.9;margin-top:18px}
+@media(max-width:560px){body{padding:10px}.wrap{margin:8px auto;padding:17px}h1{font-size:22px}.settings{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>ضاغط ملفات PDF</h1>
+  <p class="sub">اختر أي عدد من ملفات PDF من ملف واحد إلى 20 ملفاً. اضغطها حسب الجودة، أو حدّد حجماً مطلوباً (مثلاً 30 MB) وسيقترب الملف منه قدر الإمكان.</p>
+
+  <label class="drop" for="pdfFiles">
+    <strong>📄 اختر ملفات PDF</strong>
+    <span>اضغط هنا لاختيار الملفات — الحد الأقصى 20 ملفاً</span>
+  </label>
+  <input id="pdfFiles" type="file" accept="application/pdf,.pdf" multiple>
+
+  <div class="toolbar">
+    <div class="count" id="count">لم يتم اختيار ملفات (<b>0 / 20</b>)</div>
+    <button class="smallbtn" id="clear" type="button" disabled>مسح الاختيار</button>
+  </div>
+  <div class="filelist" id="fileList">
+    <div class="file"><span class="name">لم يتم اختيار ملفات بعد.</span></div>
+  </div>
+
+  <div class="modes" role="radiogroup" aria-label="طريقة الضغط">
+    <label class="mode"><input type="radio" name="mode" value="quality" checked><span>حسب الجودة</span></label>
+    <label class="mode"><input type="radio" name="mode" value="target"><span>إلى حجم محدد</span></label>
+  </div>
+
+  <div class="settings" id="qualitySettings">
+    <div class="field">
+      <label for="quality">جودة الصور داخل الملف</label>
+      <select id="quality">
+        <option value="0.45">ضغط قوي — حجم أصغر</option>
+        <option value="0.65" selected>متوازن — موصى به</option>
+        <option value="0.82">جودة مرتفعة — حجم أكبر</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="resolution">وضوح الصفحات</label>
+      <select id="resolution">
+        <option value="0.85">منخفض — 61 DPI تقريباً</option>
+        <option value="1.1" selected>متوسط — 79 DPI تقريباً</option>
+        <option value="1.5">مرتفع — 108 DPI تقريباً</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="targetbox" id="targetSettings" hidden>
+    <div class="field">
+      <label for="targetPreset">الحجم المطلوب لكل ملف</label>
+      <select id="targetPreset">
+        <option value="0.5">500 KB</option>
+        <option value="1">1 MB</option>
+        <option value="2">2 MB</option>
+        <option value="5">5 MB</option>
+        <option value="10">10 MB</option>
+        <option value="15">15 MB</option>
+        <option value="20">20 MB</option>
+        <option value="25">25 MB</option>
+        <option value="30" selected>30 MB</option>
+        <option value="40">40 MB</option>
+        <option value="50">50 MB</option>
+        <option value="100">100 MB</option>
+        <option value="custom">حجم آخر…</option>
+      </select>
+      <div class="customrow" id="customRow" hidden>
+        <input id="customMB" type="number" inputmode="decimal" min="0.1" step="0.1" value="30" aria-label="الحجم بالميغابايت">
+        <span>MB</span>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="exact" checked>
+        <span>ضبط الحجم النهائي بالضبط (لا أكثر ولا أقل) بإضافة بيانات وصفية غير مرئية داخل الملف</span>
+      </label>
+      <p class="hint">تختار الأداة الوضوح والجودة تلقائياً لتصل إلى أقرب حجم ممكن دون تجاوز الهدف. إذا كان الملف الأصلي أصغر من الحجم المطلوب فيبقى كما هو دون تغيير. قد تستغرق العملية وقتاً أطول لأن الضغط يُعاد أكثر من مرة للوصول إلى الحجم.</p>
+    </div>
+  </div>
+
+  <button id="compress" disabled type="button">ضغط جميع الملفات وتنزيلها ZIP</button>
+  <div class="progressbox" id="progressbox">
+    <div class="progresshead"><span id="progressLabel">جارٍ التجهيز...</span><span id="progressPercent">0%</span></div>
+    <div class="track"><div class="bar" id="bar"></div></div>
+  </div>
+  <div id="status" role="status"></div>
+  <p class="note">
+    تعمل الأداة على معالجة الملفات واحداً تلو الآخر لتقليل استهلاك ذاكرة الجهاز، لكنها تنفذ طلب الضغط لجميع الملفات المختارة في دفعة واحدة. تتم المعالجة داخل المتصفح ولا تُرفع الملفات إلى خادم.
+    <br>تنبيه: تعتمد طريقة الضغط على تحويل صفحات PDF إلى صور؛ لذلك قد لا يبقى النص قابلاً للتحديد أو البحث، وقد تتأثر دقة الطباعة. احتفظ بالنسخ الأصلية. يلزم اتصال بالإنترنت لتحميل مكتبات الأداة عند فتح الصفحة لأول مرة.
+  </p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const picker = document.getElementById('pdfFiles');
+const button = document.getElementById('compress');
+const clearButton = document.getElementById('clear');
+const statusBox = document.getElementById('status');
+const fileList = document.getElementById('fileList');
+const countBox = document.getElementById('count');
+const progressBox = document.getElementById('progressbox');
+const progressLabel = document.getElementById('progressLabel');
+const progressPercent = document.getElementById('progressPercent');
+const bar = document.getElementById('bar');
+const qualitySettings = document.getElementById('qualitySettings');
+const targetSettings = document.getElementById('targetSettings');
+const targetPreset = document.getElementById('targetPreset');
+const customRow = document.getElementById('customRow');
+const customMB = document.getElementById('customMB');
+const exactBox = document.getElementById('exact');
+const MAX_FILES = 20;
+const MB = 1024 * 1024;
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+function formatBytes(bytes) {
+  if (bytes < MB) return (bytes / 1024).toFixed(0) + ' KB';
+  return (bytes / MB).toFixed(2) + ' MB';
+}
+function safeName(name) {
+  return name.replace(/[\\/:*?"<>|]/g, '_').replace(/\.pdf$/i, '');
+}
+function currentMode() {
+  return document.querySelector('input[name="mode"]:checked').value;
+}
+function updateModeUI() {
+  const target = currentMode() === 'target';
+  qualitySettings.hidden = target;
+  targetSettings.hidden = !target;
+  customRow.hidden = !(target && targetPreset.value === 'custom');
+  button.textContent = target ? 'ضغط إلى الحجم المحدد وتنزيل' : 'ضغط جميع الملفات وتنزيلها ZIP';
+}
+function getTargetBytes() {
+  const mb = targetPreset.value === 'custom' ? Number(customMB.value) : Number(targetPreset.value);
+  if (!isFinite(mb) || mb < 0.1) return 0;
+  return Math.round(mb * MB);
+}
+document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener('change', updateModeUI));
+targetPreset.addEventListener('change', updateModeUI);
+
+function updateSelection() {
+  const files = [...picker.files];
+  countBox.innerHTML = `الملفات المختارة: <b>${files.length} / ${MAX_FILES}</b>`;
+  button.disabled = files.length === 0 || files.length > MAX_FILES;
+  clearButton.disabled = files.length === 0;
+  fileList.innerHTML = '';
+  if (!files.length) {
+    const empty = document.createElement('div');
+    empty.className = 'file';
+    empty.textContent = 'لم يتم اختيار ملفات بعد.';
+    fileList.appendChild(empty);
+    return;
+  }
+  files.forEach((file, i) => {
+    const row = document.createElement('div');
+    row.className = 'file';
+    const number = document.createElement('span');
+    number.textContent = `${i + 1}.`;
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = file.name;
+    const size = document.createElement('span');
+    size.className = 'size';
+    size.textContent = formatBytes(file.size);
+    row.append(number, name, size);
+    fileList.appendChild(row);
+  });
+}
+picker.addEventListener('change', () => {
+  const selected = [...picker.files];
+  if (selected.length > MAX_FILES) {
+    alert(`يمكن اختيار ${MAX_FILES} ملف PDF كحد أقصى. اختر العدد المطلوب من جديد.`);
+    picker.value = '';
+  }
+  updateSelection();
+  statusBox.textContent = '';
+  progressBox.style.display = 'none';
+});
+clearButton.addEventListener('click', () => {
+  picker.value = '';
+  updateSelection();
+  statusBox.textContent = '';
+  progressBox.style.display = 'none';
+});
+function setProgress(done, total, label) {
+  const percent = total ? Math.round(done / total * 100) : 0;
+  progressBox.style.display = 'block';
+  progressLabel.textContent = label;
+  progressPercent.textContent = `${percent}%`;
+  bar.style.width = `${percent}%`;
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/* ---------- عرض الصفحة كصورة ---------- */
+const MAX_PIXELS = 12e6;          // حد أقصى لحجم اللوحة (بكسل) لحماية الذاكرة
+async function renderPage(page, scale) {
+  const base = page.getViewport({scale: 1});            // أبعاد الصفحة بالنقاط (pt)
+  const s = Math.min(scale, Math.sqrt(MAX_PIXELS / (base.width * base.height)));
+  const viewport = page.getViewport({scale: s});
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  const ctx = canvas.getContext('2d', {alpha: false});
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({canvasContext: ctx, viewport}).promise;
+  return {canvas, wPt: base.width, hPt: base.height};
+}
+function disposeCanvas(canvas) { canvas.width = 1; canvas.height = 1; }
+
+/* ---------- الوضع العادي: جودة ووضوح ثابتان ---------- */
+async function buildPdf(pdf, scale, quality, label) {
+  let doc = null;
+  for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+    statusBox.textContent = `${label}\nالصفحة ${pageNo} من ${pdf.numPages}`;
+    const page = await pdf.getPage(pageNo);
+    const {canvas, wPt, hPt} = await renderPage(page, scale);
+    const image = canvas.toDataURL('image/jpeg', quality);
+    const orientation = wPt > hPt ? 'landscape' : 'portrait';
+    if (!doc) {
+      doc = new jspdf.jsPDF({orientation, unit: 'pt', format: [wPt, hPt], compress: true});
+    } else {
+      doc.addPage([wPt, hPt], orientation);
+    }
+    doc.addImage(image, 'JPEG', 0, 0, wPt, hPt, undefined, 'FAST');
+    disposeCanvas(canvas);
+    page.cleanup();
+    await wait(0);
+  }
+  return doc;
+}
+
+async function compressOne(file, quality, scale) {
+  const data = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjsLib.getDocument({data}).promise;
+  try {
+    const doc = await buildPdf(pdf, scale, quality, `الملف: ${file.name}`);
+    return doc.output('blob');
+  } finally {
+    await pdf.destroy();
+  }
+}
+
+/* ---------- وضع الحجم المحدد ---------- */
+const LADDER = [3, 2, 1.5, 1.1, 0.85, 0.65, 0.5, 0.4, 0.3];  // مستويات الوضوح (من الأعلى للأدنى)
+const MIN_Q = 0.05, MAX_Q = 0.95, PROBE_Q = 0.6;
+const MAX_ATTEMPTS = 6;
+
+function jpegBytes(canvas, q) {
+  const url = canvas.toDataURL('image/jpeg', q);
+  return (url.length - url.indexOf(',') - 1) * 0.75;
+}
+function samplePageNumbers(n, k = 6) {
+  if (n <= k) return Array.from({length: n}, (_, i) => i + 1);
+  const set = new Set();
+  for (let i = 0; i < k; i++) set.add(1 + Math.round(i * (n - 1) / (k - 1)));
+  return [...set];
+}
+function scaleEstimate(avgBytes, numPages) {
+  return avgBytes * numPages + numPages * 400 + 3000;
+}
+// تقدير الحجم عند وضوح معيّن دون الاحتفاظ باللوحات (لتوفير الذاكرة)
+async function estimateAtScale(pdf, pages, scale, q) {
+  let total = 0;
+  for (const no of pages) {
+    const page = await pdf.getPage(no);
+    const {canvas} = await renderPage(page, scale);
+    total += jpegBytes(canvas, q);
+    disposeCanvas(canvas);
+    page.cleanup();
+    await wait(0);
+  }
+  return scaleEstimate(total / pages.length, pdf.numPages);
+}
+async function pickScale(pdf, pages, goal) {
+  const fits = async idx => (await estimateAtScale(pdf, pages, LADDER[idx], PROBE_Q)) <= goal;
+  let lo = 0, hi = LADDER.length - 1;
+  if (!(await fits(hi))) return LADDER[hi];
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (await fits(mid)) hi = mid; else lo = mid + 1;
+  }
+  return LADDER[lo];
+}
+async function renderSamples(pdf, pages, scale) {
+  const canvases = [];
+  for (const no of pages) {
+    const page = await pdf.getPage(no);
+    const {canvas} = await renderPage(page, scale);
+    canvases.push(canvas);
+    page.cleanup();
+    await wait(0);
+  }
+  return canvases;
+}
+function estimateFromSamples(canvases, q, numPages) {
+  let total = 0;
+  for (const c of canvases) total += jpegBytes(c, q);
+  return scaleEstimate(total / canvases.length, numPages);
+}
+function solveQuality(canvases, numPages, goal) {
+  if (estimateFromSamples(canvases, MAX_Q, numPages) <= goal) return {q: MAX_Q, atMax: true, atMin: false};
+  if (estimateFromSamples(canvases, MIN_Q, numPages) > goal) return {q: MIN_Q, atMax: false, atMin: true};
+  let lo = MIN_Q, hi = MAX_Q;
+  for (let i = 0; i < 8; i++) {
+    const mid = (lo + hi) / 2;
+    if (estimateFromSamples(canvases, mid, numPages) <= goal) lo = mid; else hi = mid;
+  }
+  return {q: lo, atMax: false, atMin: false};
+}
+
+// يرفع حجم الملف إلى الهدف بالضبط عبر حقل Keywords في معلومات المستند (غير مرئي للقارئ)
+function padExact(doc, targetBytes, baseBlob) {
+  let bestUnder = baseBlob;
+  const gap = targetBytes - baseBlob.size;
+  if (gap <= 0) return baseBlob;
+  let len = Math.max(0, gap - 16);
+  for (let i = 0; i < 6; i++) {
+    doc.setProperties({keywords: 'x'.repeat(len)});
+    const blob = doc.output('blob');
+    if (blob.size === targetBytes) return blob;
+    if (blob.size < targetBytes && blob.size > bestUnder.size) bestUnder = blob;
+    len += targetBytes - blob.size;
+    if (len < 0) break;
+  }
+  return bestUnder;
+}
+
+async function compressToTarget(file, targetBytes, exact) {
+  if (file.size <= targetBytes) return {blob: file, unchanged: true};
+  const data = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjsLib.getDocument({data}).promise;
+  let samples = [];
+  try {
+    const N = pdf.numPages;
+    const pages = samplePageNumbers(N);
+    const head = `الملف: ${file.name}`;
+    statusBox.textContent = `${head}\nجارٍ تحليل الملف وتحديد أنسب وضوح...`;
+    let goal = targetBytes * 0.985;
+    let scale = await pickScale(pdf, pages, goal);
+    samples = await renderSamples(pdf, pages, scale);
+
+    let corr = 1, best = null, smallest = null;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const {q, atMax, atMin} = solveQuality(samples, N, goal / corr);
+      const doc = await buildPdf(pdf, scale, q, `${head}\nالمحاولة ${attempt} من ${MAX_ATTEMPTS} (للوصول إلى ${formatBytes(targetBytes)})`);
+      const blob = doc.output('blob');
+      const size = blob.size;
+      corr = size / estimateFromSamples(samples, q, N);
+      if (!smallest || size < smallest.size) smallest = {doc, blob, size};
+      if (size <= targetBytes && (!best || size > best.size)) best = {doc, blob, size};
+      if (best && best.size >= targetBytes * 0.95) break;
+
+      let resample = false;
+      if (size <= targetBytes) {              // أصغر من اللازم
+        if (atMax) {
+          if (scale >= LADDER[0]) break;
+          scale = Math.min(LADDER[0], scale * 1.3); resample = true;
+        }
+      } else {                                // أكبر من الهدف
+        goal *= 0.97;
+        if (atMin) {
+          if (scale <= LADDER[LADDER.length - 1]) { if (attempt >= 3) break; }
+          else { scale *= 0.8; resample = true; }
+        }
+      }
+      if (resample && attempt < MAX_ATTEMPTS) {
+        samples.forEach(disposeCanvas);
+        samples = await renderSamples(pdf, pages, scale);
+      }
+    }
+
+    if (!best) return {blob: smallest.blob, overTarget: true};
+    const blob = exact ? padExact(best.doc, targetBytes, best.blob) : best.blob;
+    return {blob};
+  } finally {
+    samples.forEach(disposeCanvas);
+    await pdf.destroy();
+  }
+}
+
+/* ---------- التنفيذ ---------- */
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+button.addEventListener('click', async () => {
+  const files = [...picker.files];
+  if (!files.length || files.length > MAX_FILES) return;
+  const targetMode = currentMode() === 'target';
+  const targetBytes = targetMode ? getTargetBytes() : 0;
+  if (targetMode && !targetBytes) {
+    alert('أدخل حجماً صحيحاً (0.1 MB على الأقل).');
+    return;
+  }
+  button.disabled = true;
+  clearButton.disabled = true;
+  picker.disabled = true;
+  const quality = Number(document.getElementById('quality').value);
+  const scale = Number(document.getElementById('resolution').value);
+  const exact = exactBox.checked;
+  const zip = new JSZip();
+  const usedNames = new Set();
+  let completed = 0;
+  let originalTotal = 0;
+  let compressedTotal = 0;
+  let single = null;
+  const results = [];
+
+  try {
+    setProgress(0, files.length, 'بدء الضغط...');
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      originalTotal += file.size;
+      setProgress(i, files.length, `معالجة الملف ${i + 1} من ${files.length}`);
+
+      let blob, note = '';
+      if (targetMode) {
+        const r = await compressToTarget(file, targetBytes, exact);
+        blob = r.blob;
+        if (r.unchanged) note = ' — أصغر من الهدف، بقي كما هو';
+        else if (r.overTarget) note = ' — ⚠ تعذّر الوصول للحجم المطلوب، هذا أصغر حجم ممكن';
+        else if (exact && blob.size === targetBytes) note = ' — ✓ مطابق للهدف';
+      } else {
+        blob = await compressOne(file, quality, scale);
+      }
+
+      let base = safeName(file.name) || `PDF_${i + 1}`;
+      let outputName = `${base}_compressed.pdf`;
+      let suffix = 2;
+      while (usedNames.has(outputName.toLowerCase())) {
+        outputName = `${base}_compressed_${suffix++}.pdf`;
+      }
+      usedNames.add(outputName.toLowerCase());
+      zip.file(outputName, blob);
+      if (files.length === 1) single = {blob, name: outputName};
+      compressedTotal += blob.size;
+      completed++;
+      results.push(`${file.name}: ${formatBytes(file.size)} ← ${formatBytes(blob.size)}${note}`);
+      setProgress(completed, files.length, `اكتمل ${completed} من ${files.length} ملفات`);
+      await wait(0);
+    }
+
+    let packed;
+    if (single) {
+      statusBox.textContent = 'اكتمل الضغط. جارٍ تنزيل الملف...';
+      downloadBlob(single.blob, single.name);
+      packed = 'وتم تنزيله كملف PDF.';
+    } else {
+      statusBox.textContent = 'اكتمل ضغط جميع الملفات.\nجارٍ تجهيز ملف ZIP للتنزيل...';
+      const zipBlob = await zip.generateAsync({type:'blob', compression:'STORE'},
+        metadata => setProgress(files.length, files.length, `تجهيز ZIP: ${Math.round(metadata.percent)}%`));
+      downloadBlob(zipBlob, 'PDF_Compressed_Files.zip');
+      packed = 'وتم تنزيلها في ملف ZIP واحد.';
+    }
+
+    const saved = originalTotal ? ((1 - compressedTotal / originalTotal) * 100) : 0;
+    statusBox.textContent =
+      `تم ضغط ${completed} ملفاً بنجاح، ${packed}\n\n` +
+      (targetMode ? `الحجم المطلوب لكل ملف: ${formatBytes(targetBytes)}\n` : '') +
+      `الحجم الأصلي الإجمالي: ${formatBytes(originalTotal)}\n` +
+      `الحجم المضغوط الإجمالي: ${formatBytes(compressedTotal)}\n` +
+      (saved >= 0 ? `نسبة انخفاض الحجم: ${saved.toFixed(1)}%` : `زاد الحجم بنسبة ${Math.abs(saved).toFixed(1)}%`) +
+      `\n\nتفاصيل الملفات:\n${results.join('\n')}`;
+  } catch (error) {
+    console.error(error);
+    statusBox.textContent =
+      `توقف الضغط بعد إكمال ${completed} من ${files.length} ملفات.\n` +
+      'تعذّر إكمال العملية. جرّب ملفات أصغر أو إعداد وضوح أقل.\n' +
+      (error && error.message ? error.message : '');
+  } finally {
+    button.disabled = picker.files.length === 0;
+    clearButton.disabled = picker.files.length === 0;
+    picker.disabled = false;
+  }
+});
+updateModeUI();
+updateSelection();
+</script>
+</body>
+</html>
